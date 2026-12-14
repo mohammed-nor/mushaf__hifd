@@ -16,13 +16,56 @@ class ProgressService extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final learnedList = prefs.getStringList('learned_warsh_thomuns_txt') ?? [];
-    final revisedList = prefs.getStringList('revised_warsh_thomuns_txt') ?? [];
+    final learned = _readIndexSet(prefs, const [
+      'learned_warsh_thomuns_txt',
+      'learned_warsh_thomuns',
+      'learned_thomuns_txt',
+      'learned_thomuns',
+    ]);
+    final revised = _readIndexSet(prefs, const [
+      'revised_warsh_thomuns_txt',
+      'revised_warsh_thomuns',
+      'revised_thomuns_txt',
+      'revised_thomuns',
+    ]);
 
-    _learnedThomuns = learnedList.map((e) => int.tryParse(e) ?? 0).toSet();
-    _revisedThomuns = revisedList.map((e) => int.tryParse(e) ?? 0).toSet();
+    _learnedThomuns = learned.value;
+    _revisedThomuns = revised.value;
+
+    if (learned.usedLegacyKey) {
+      await prefs.setStringList(
+        'learned_warsh_thomuns_txt',
+        _learnedThomuns.map((e) => e.toString()).toList(),
+      );
+    }
+    if (revised.usedLegacyKey) {
+      await prefs.setStringList(
+        'revised_warsh_thomuns_txt',
+        _revisedThomuns.map((e) => e.toString()).toList(),
+      );
+    }
     _isLoaded = true;
     notifyListeners();
+  }
+
+  ({Set<int> value, bool usedLegacyKey}) _readIndexSet(
+    SharedPreferences prefs,
+    List<String> keys,
+  ) {
+    for (var index = 0; index < keys.length; index++) {
+      final values = prefs.getStringList(keys[index]);
+      if (values != null) {
+        return (
+          value: values
+              .map(int.tryParse)
+              .whereType<int>()
+              .where((value) => value >= 0)
+              .toSet(),
+          usedLegacyKey: index != 0,
+        );
+      }
+    }
+    return (value: <int>{}, usedLegacyKey: false);
   }
 
   Future<void> toggleLearned(int index) async {

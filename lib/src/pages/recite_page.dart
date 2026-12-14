@@ -72,11 +72,22 @@ class _RecitePageState extends State<RecitePage> {
 
   Future<void> _loadSavedState() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedIndex = prefs.getInt('current_random_thomun_index');
-    final filterIndex = prefs.getInt('recite_filter_mode') ?? 0;
+    final savedIndex =
+        prefs.getInt('current_random_thomun_index') ??
+        prefs.getInt('random_thomun_index') ??
+        prefs.getInt('saved_random_thomun_index');
+    final filterIndex = (prefs.getInt('recite_filter_mode') ?? 0).clamp(
+      0,
+      ReciteFilter.values.length - 1,
+    );
     final selectionTimeMillis = prefs.getInt(
       'current_thomun_selection_time_millis',
     );
+
+    if (!prefs.containsKey('current_random_thomun_index') &&
+        savedIndex != null) {
+      await prefs.setInt('current_random_thomun_index', savedIndex);
+    }
 
     if (mounted) {
       setState(() {
@@ -350,363 +361,377 @@ class _RecitePageState extends State<RecitePage> {
               colors: settings.backgroundGradient,
             ),
           ),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8.0),
+            child: Scaffold(
               backgroundColor: Colors.transparent,
-              elevation: 0,
-              //toolbarHeight: 70,
-              leading: _selectionTime == null
-                  ? null
-                  : Center(
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                //toolbarHeight: 70,
+                leading: _selectionTime == null
+                    ? null
+                    : Center(
+                        child: Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: settings.primaryColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: settings.primaryColor.withValues(
+                                alpha: 0.3,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            _elapsedTime,
+                            style: TextStyle(
+                              color: settings.primaryColor,
+                              fontSize:
+                                  ResponsiveUtils.sp(context, 9) *
+                                  settings.fontScale,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                      ),
+                leadingWidth: 80,
+                title: _currentThomunIndex == null
+                    ? Text(
+                        'إمتحن حفظك',
+                        style: TextStyle(
+                          color: settings.textColor,
+                          fontSize:
+                              ResponsiveUtils.sp(context, 16) *
+                              settings.fontScale,
+                        ),
+                      )
+                    : _buildRichTitle(_currentThomunIndex!, settings, 'تلاوة'),
+                centerTitle: true,
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          // Toggle between: all -> learned -> notLearned -> all
+                          int nextIndex =
+                              (_filterMode.index + 1) %
+                              ReciteFilter.values.length;
+                          _filterMode = ReciteFilter.values[nextIndex];
+                        });
+                        _saveSavedState();
+                      },
                       child: Container(
-                        margin: const EdgeInsets.only(right: 8),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
+                          horizontal: 8,
+                          vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: settings.primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: settings.primaryColor.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Text(
-                          _elapsedTime,
-                          style: TextStyle(
-                            color: settings.primaryColor,
-                            fontSize:
-                                ResponsiveUtils.sp(context, 11) *
-                                settings.fontScale,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ),
-              leadingWidth: 80,
-              title: _currentThomunIndex == null
-                  ? Text(
-                      'إمتحن حفظك',
-                      style: TextStyle(
-                        color: settings.textColor,
-                        fontSize:
-                            ResponsiveUtils.sp(context, 16) *
-                            settings.fontScale,
-                      ),
-                    )
-                  : _buildRichTitle(_currentThomunIndex!, settings, 'تلاوة'),
-              centerTitle: true,
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        // Toggle between: all -> learned -> notLearned -> all
-                        int nextIndex =
-                            (_filterMode.index + 1) %
-                            ReciteFilter.values.length;
-                        _filterMode = ReciteFilter.values[nextIndex];
-                      });
-                      _saveSavedState();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _filterMode != ReciteFilter.all
-                            ? settings.primaryColor.withValues(alpha: 0.1)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
                           color: _filterMode != ReciteFilter.all
-                              ? settings.primaryColor
-                              : (settings.isDarkMode
-                                    ? kLightBackground.withValues(alpha: 0.5)
-                                    : Colors.black26),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _filterMode == ReciteFilter.all
-                                ? 'الكل'
-                                : (_filterMode == ReciteFilter.learned
-                                      ? 'من المحفوظ'
-                                      : (_filterMode == ReciteFilter.notLearned
-                                            ? 'غير المحفوظ'
-                                            : 'بالتوالي (غير محفوظ)')),
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: _filterMode != ReciteFilter.all
-                                      ? settings.primaryColor
-                                      : (settings.isDarkMode
-                                            ? kLightBackground
-                                            : Colors.black54),
-                                  fontWeight: _filterMode != ReciteFilter.all
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                ),
+                              ? settings.primaryColor.withValues(alpha: 0.1)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _filterMode != ReciteFilter.all
+                                ? settings.primaryColor
+                                : (settings.isDarkMode
+                                      ? kLightBackground.withValues(alpha: 0.5)
+                                      : Colors.black26),
+                            width: 1.5,
                           ),
-                        ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _filterMode == ReciteFilter.all
+                                  ? 'الكل'
+                                  : (_filterMode == ReciteFilter.learned
+                                        ? 'من المحفوظ'
+                                        : (_filterMode ==
+                                                  ReciteFilter.notLearned
+                                              ? 'غير المحفوظ'
+                                              : 'بالتوالي (غير محفوظ)')),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: _filterMode != ReciteFilter.all
+                                        ? settings.primaryColor
+                                        : (settings.isDarkMode
+                                              ? kLightBackground
+                                              : Colors.black54),
+                                    fontWeight: _filterMode != ReciteFilter.all
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            body: SafeArea(
-              child: ListenableBuilder(
-                listenable: progressService,
-                builder: (context, _) {
-                  return Column(
-                    children: <Widget>[
-                      Expanded(
-                        child:
-                            _currentThomunIndex != null && _thomunText != null
-                            ? Padding(
-                                padding: const EdgeInsets.all(0),
-                                child: Card(
-                                  elevation: 8,
-                                  //shadowColor: Colors.black.withValues(alpha: 0.3),
-                                  color: kLightBackground.withAlpha(0),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    side: BorderSide(
-                                      color: settings.isDarkMode
-                                          ? kLightBackground.withAlpha(20)
-                                          : Colors.black.withAlpha(10),
-                                      width: 2,
+                ],
+              ),
+              body: SafeArea(
+                child: ListenableBuilder(
+                  listenable: progressService,
+                  builder: (context, _) {
+                    return Column(
+                      children: <Widget>[
+                        Expanded(
+                          child:
+                              _currentThomunIndex != null && _thomunText != null
+                              ? Padding(
+                                  padding: const EdgeInsets.all(0),
+                                  child: Card(
+                                    elevation: 8,
+                                    //shadowColor: Colors.black.withValues(alpha: 0.3),
+                                    color: kLightBackground.withAlpha(0),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: BorderSide(
+                                        color: settings.isDarkMode
+                                            ? kLightBackground.withAlpha(20)
+                                            : Colors.black.withAlpha(10),
+                                        width: 2,
+                                      ),
                                     ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: SingleChildScrollView(
-                                      child: _buildTextWithGreenBrackets(
-                                        _thomunText!
-                                            .replaceAll('(', '﴿')
-                                            .replaceAll(')', '﴾'),
-                                        Theme.of(
-                                          context,
-                                        ).textTheme.titleLarge!.copyWith(
-                                          color: settings.textColor,
-                                          height: settings.lineSpacing,
-                                          fontWeight: FontWeight.normal,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: SingleChildScrollView(
+                                        child: _buildTextWithGreenBrackets(
+                                          _thomunText!
+                                              .replaceAll('(', '﴿')
+                                              .replaceAll(')', '﴾'),
+                                          Theme.of(
+                                            context,
+                                          ).textTheme.titleLarge!.copyWith(
+                                            color: settings.textColor,
+                                            height: settings.lineSpacing,
+                                            fontWeight: FontWeight.normal,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              )
-                            : Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.auto_stories,
-                                      size: 80,
-                                      color: settings.textColor.withAlpha(26),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'لم يتم اختيار ثمن بعد',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyLarge!
-                                          .copyWith(
-                                            color: settings.textColor.withAlpha(
-                                              128,
-                                            ),
-                                            height: settings.lineSpacing,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                      ),
-                      if (_currentThomunIndex != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
-                          ),
-                          child: Row(
-                            children: [
-                              if (_currentThomunIndex! > 0)
-                                FutureBuilder<String>(
-                                  future: _getThomunStartText(
-                                    _currentThomunIndex! - 1,
-                                  ),
-                                  builder: (context, snapshot) {
-                                    return _buildThomunHintContainer(
-                                      snapshot.data ?? '',
-                                      'السابق',
-                                      settings,
-                                      isRevised: progressService.revisedThomuns
-                                          .contains(_currentThomunIndex! - 1),
-                                    );
-                                  },
-                                ),
-                              if (_currentThomunIndex! > 0 &&
-                                  _currentThomunIndex! < kThomunsTxt.length - 1)
-                                const SizedBox(width: 4),
-                              if (_currentThomunIndex! < kThomunsTxt.length - 1)
-                                FutureBuilder<String>(
-                                  future: _getThomunStartText(
-                                    _currentThomunIndex! + 1,
-                                  ),
-                                  builder: (context, snapshot) {
-                                    return _buildThomunHintContainer(
-                                      snapshot.data ?? '',
-                                      'التالي',
-                                      settings,
-                                      isRevised: progressService.revisedThomuns
-                                          .contains(_currentThomunIndex! + 1),
-                                    );
-                                  },
-                                ),
-                            ],
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: 6,
-                          right: 6,
-                          bottom: 6,
-                          top: 4,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      settings.primaryColor,
-                                      settings.primaryColor,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(10),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: settings.primaryColor.withAlpha(
-                                        77,
-                                      ),
-                                      blurRadius: 3, // 0.3 opacity
-                                      //offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: _generateRandomThomun,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 2,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(1),
-                                    ),
-                                  ),
-                                  child: Row(
+                                )
+                              : Center(
+                                  child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
                                     children: [
+                                      Icon(
+                                        Icons.auto_stories,
+                                        size: 80,
+                                        color: settings.textColor.withAlpha(26),
+                                      ),
+                                      const SizedBox(height: 16),
                                       Text(
-                                        _filterMode == ReciteFilter.all
-                                            ? 'اختيار ثمن عشوائي'
-                                            : (_filterMode ==
-                                                      ReciteFilter.learned
-                                                  ? 'اختيار من المحفوظات'
-                                                  : (_filterMode ==
-                                                            ReciteFilter
-                                                                .notLearned
-                                                        ? 'اختيار من غير المحفوظ'
-                                                        : 'الأول غير المحفوظ')),
+                                        'لم يتم اختيار ثمن بعد',
                                         style: Theme.of(context)
                                             .textTheme
-                                            .headlineSmall!
+                                            .bodyLarge!
                                             .copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: kDarkBackgroundVariant,
+                                              color: settings.textColor
+                                                  .withAlpha(128),
                                               height: settings.lineSpacing,
                                             ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
+                        ),
+                        if (_currentThomunIndex != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
                             ),
-
-                            Center(
-                              child: /*Container(
-                            decoration: BoxDecoration(
-                              color:
-                                  _currentThomunIndex != null &&
-                                      _revisedThomuns.contains(
-                                        _currentThomunIndex,
-                                      )
-                                  ? Theme.of(context).primaryColor.withAlpha(50)
-                                  : Colors.grey.withAlpha(50),
-                              border: Border.all(
-                                color:
-                                    _currentThomunIndex != null &&
-                                        progressService.revisedThomuns.contains(
-                                          _currentThomunIndex,
-                                        )
-                                    ? Theme.of(context).primaryColor
-                                    : Colors.grey,
-                                //width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(10),
+                            child: Row(
+                              children: [
+                                if (_currentThomunIndex! > 0)
+                                  FutureBuilder<String>(
+                                    future: _getThomunStartText(
+                                      _currentThomunIndex! - 1,
+                                    ),
+                                    builder: (context, snapshot) {
+                                      return _buildThomunHintContainer(
+                                        snapshot.data ?? '',
+                                        'السابق',
+                                        settings,
+                                        isRevised: progressService
+                                            .revisedThomuns
+                                            .contains(_currentThomunIndex! - 1),
+                                      );
+                                    },
+                                  ),
+                                if (_currentThomunIndex! > 0 &&
+                                    _currentThomunIndex! <
+                                        kThomunsTxt.length - 1)
+                                  const SizedBox(width: 4),
+                                if (_currentThomunIndex! <
+                                    kThomunsTxt.length - 1)
+                                  FutureBuilder<String>(
+                                    future: _getThomunStartText(
+                                      _currentThomunIndex! + 1,
+                                    ),
+                                    builder: (context, snapshot) {
+                                      return _buildThomunHintContainer(
+                                        snapshot.data ?? '',
+                                        'التالي',
+                                        settings,
+                                        isRevised: progressService
+                                            .revisedThomuns
+                                            .contains(_currentThomunIndex! + 1),
+                                      );
+                                    },
+                                  ),
+                              ],
                             ),
-                            child: */ ElevatedButton(
-                                onPressed: _currentThomunIndex != null
-                                    ? _toggleRevisedStatus
-                                    : null,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-
-                                  shape: RoundedRectangleBorder(
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: 6,
+                            right: 6,
+                            bottom: 6,
+                            top: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        settings.primaryColor,
+                                        settings.primaryColor,
+                                      ],
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: settings.primaryColor.withAlpha(
+                                          77,
+                                        ),
+                                        blurRadius: 3, // 0.3 opacity
+                                        //offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: _generateRandomThomun,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 2,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(1),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          _filterMode == ReciteFilter.all
+                                              ? 'اختيار ثمن عشوائي'
+                                              : (_filterMode ==
+                                                        ReciteFilter.learned
+                                                    ? 'اختيار من المحفوظات'
+                                                    : (_filterMode ==
+                                                              ReciteFilter
+                                                                  .notLearned
+                                                          ? 'اختيار من غير المحفوظ'
+                                                          : 'الأول غير المحفوظ')),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineSmall!
+                                              .copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color: kDarkBackgroundVariant,
+                                                height: settings.lineSpacing,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                child: Icon(
-                                  _currentThomunIndex != null &&
-                                          progressService.learnedThomuns
-                                              .contains(_currentThomunIndex) &&
-                                          progressService.revisedThomuns
-                                              .contains(_currentThomunIndex)
-                                      ? Icons.check_circle
-                                      : Icons.circle_outlined,
+                              ),
+
+                              Center(
+                                child: /*Container(
+                              decoration: BoxDecoration(
+                                color:
+                                    _currentThomunIndex != null &&
+                                        _revisedThomuns.contains(
+                                          _currentThomunIndex,
+                                        )
+                                    ? Theme.of(context).primaryColor.withAlpha(50)
+                                    : Colors.grey.withAlpha(50),
+                                border: Border.all(
                                   color:
                                       _currentThomunIndex != null &&
-                                          progressService.learnedThomuns
-                                              .contains(_currentThomunIndex) &&
-                                          progressService.revisedThomuns
-                                              .contains(_currentThomunIndex)
-                                      ? settings.primaryColor
+                                          progressService.revisedThomuns.contains(
+                                            _currentThomunIndex,
+                                          )
+                                      ? Theme.of(context).primaryColor
                                       : Colors.grey,
-                                  size: 35,
+                                  //width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: */ ElevatedButton(
+                                  onPressed: _currentThomunIndex != null
+                                      ? _toggleRevisedStatus
+                                      : null,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    _currentThomunIndex != null &&
+                                            progressService.learnedThomuns
+                                                .contains(
+                                                  _currentThomunIndex,
+                                                ) &&
+                                            progressService.revisedThomuns
+                                                .contains(_currentThomunIndex)
+                                        ? Icons.check_circle
+                                        : Icons.circle_outlined,
+                                    color:
+                                        _currentThomunIndex != null &&
+                                            progressService.learnedThomuns
+                                                .contains(
+                                                  _currentThomunIndex,
+                                                ) &&
+                                            progressService.revisedThomuns
+                                                .contains(_currentThomunIndex)
+                                        ? settings.primaryColor
+                                        : Colors.grey,
+                                    size: 35,
+                                  ),
                                 ),
                               ),
-                            ),
-                            /* ), */
-                          ],
+                              /* ), */
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

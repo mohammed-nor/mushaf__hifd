@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mushaf_hifd/src/constants.dart';
 import 'package:mushaf_hifd/src/pages/recite_page.dart';
-import 'package:mushaf_hifd/src/pages/learn2_page.dart';
+import 'package:mushaf_hifd/src/pages/learn_page.dart';
 import 'package:mushaf_hifd/src/pages/settings_page.dart';
 import 'package:mushaf_hifd/src/pages/test_page.dart';
 import 'package:mushaf_hifd/src/theme/theme_settings.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// The root widget that hosts the bottom navigation bar and switches
@@ -19,6 +20,8 @@ class MainHomePage extends StatefulWidget {
 }
 
 class _MainHomePageState extends State<MainHomePage> {
+  static const _ratingPromptDismissedKey = 'rating_prompt_dismissed';
+
   int _selectedIndex = 0;
 
   static const List<Widget> _pages = <Widget>[
@@ -38,12 +41,15 @@ class _MainHomePageState extends State<MainHomePage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showRatingDialog();
+      _showRatingDialogIfNeeded();
     });
   }
 
-  void _showRatingDialog() {
-    showDialog(
+  Future<void> _showRatingDialogIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getBool(_ratingPromptDismissedKey) == true) return;
+
+    final shouldRate = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -66,31 +72,31 @@ class _MainHomePageState extends State<MainHomePage> {
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('لاحقاً'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('لا تذكّرني مجدداً'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                final InAppReview inAppReview = InAppReview.instance;
-                if (await inAppReview.isAvailable()) {
-                  await inAppReview.requestReview();
-                } else {
-                  final Uri url = Uri.parse(
-                      'https://play.google.com/store/apps/details?id=com.norit.mushaf_hifd');
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  } else {
-                    await inAppReview.openStoreListing();
-                  }
-                }
-              },
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('تقييم الآن ⭐'),
             ),
           ],
         );
       },
     );
+
+    if (shouldRate == null) return;
+    await prefs.setBool(_ratingPromptDismissedKey, true);
+    if (!shouldRate || !mounted) return;
+
+    final inAppReview = InAppReview.instance;
+    if (await inAppReview.isAvailable()) {
+      await inAppReview.requestReview();
+    } else if (!await launchUrl(
+      Uri.parse(kGooglePlayAppUrl),
+      mode: LaunchMode.externalApplication,
+    )) {
+      await inAppReview.openStoreListing();
+    }
   }
 
   @override

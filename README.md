@@ -74,7 +74,7 @@ mushaf_hifd/
 │   │   │   ├── splash_screen.dart   # شاشة البداية
 │   │   │   ├── home_page.dart       # الصفحة الرئيسية
 │   │   │   ├── learn_page.dart      # صفحة التعلم
-│   │   │   ├── learn2_page.dart     # صفحة التعلم التفصيلية
+│   │   │   ├── learn_page.dart     # صفحة التعلم التفصيلية
 │   │   │   ├── recite_page.dart     # صفحة التسميع
 │   │   │   └── settings_page.dart   # صفحة الإعدادات
 │   │   ├── theme/

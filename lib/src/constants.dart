@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+const kGooglePlayAppUrl =
+    'https://play.google.com/store/apps/details?id=com.norit.mushaf_hifd';
+
 // ============================================================================
 // UNIFIED COLOR SYSTEM - Used throughout the app for consistency
 // ============================================================================

@@ -12,7 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:mushaf_hifd/src/constants.dart';
 import 'package:mushaf_hifd/main.dart'; // For navigatorKey
-import 'package:mushaf_hifd/src/pages/learn2_page.dart';
+import 'package:mushaf_hifd/src/pages/learn_page.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Singleton accessor

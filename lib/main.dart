@@ -16,6 +16,32 @@ import 'dart:io';
 // Global key for navigation
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+Future<T?> _readSetting<T>(
+  SharedPreferences prefs,
+  String key,
+  List<String> legacyKeys,
+) async {
+  final current = prefs.get(key);
+  if (current is T) return current;
+
+  for (final legacyKey in legacyKeys) {
+    final legacyValue = prefs.get(legacyKey);
+    if (legacyValue is T) {
+      if (legacyValue is String) {
+        await prefs.setString(key, legacyValue);
+      } else if (legacyValue is bool) {
+        await prefs.setBool(key, legacyValue);
+      } else if (legacyValue is double) {
+        await prefs.setDouble(key, legacyValue);
+      } else if (legacyValue is int) {
+        await prefs.setInt(key, legacyValue);
+      }
+      return legacyValue;
+    }
+  }
+  return null;
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -45,17 +71,37 @@ void main() async {
   // load persisted theme settings before the app starts so the
   // first frame uses the correct font/size.
   final prefs = await SharedPreferences.getInstance();
-  final fontFamily = prefs.getString('font_family') ?? 'System';
-  final fontSize = prefs.getDouble('font_size') ?? 18.0;
-  final lineSpacing = prefs.getDouble('line_spacing') ?? 1.5;
-  final isDarkMode = prefs.getBool('is_dark_mode') ?? true;
-  final darkBgTheme = prefs.getString('dark_bg_theme') ?? 'dark_blue';
-  final lightBgTheme = prefs.getString('light_bg_theme') ?? 'light_white';
-  final darkTextColor = prefs.getString('dark_text_color') ?? 'white';
-  final lightTextColor = prefs.getString('light_text_color') ?? 'black';
-  final accentColor = prefs.getString('accent_color') ?? 'teal';
-  final autostart = prefs.getBool('autostart') ?? false;
-  final keepScreenOn = prefs.getBool('keep_screen_on') ?? false;
+  final fontFamily =
+      await _readSetting<String>(prefs, 'font_family', ['fontFamily']) ??
+      'System';
+  final fontSize =
+      await _readSetting<double>(prefs, 'font_size', ['fontSize']) ?? 18.0;
+  final lineSpacing =
+      await _readSetting<double>(prefs, 'line_spacing', ['lineSpacing']) ?? 1.5;
+  final isDarkMode =
+      await _readSetting<bool>(prefs, 'is_dark_mode', ['isDarkMode']) ?? true;
+  final darkBgTheme =
+      await _readSetting<String>(prefs, 'dark_bg_theme', ['darkBgTheme']) ??
+      'dark_blue';
+  final lightBgTheme =
+      await _readSetting<String>(prefs, 'light_bg_theme', ['lightBgTheme']) ??
+      'light_white';
+  final darkTextColor =
+      await _readSetting<String>(prefs, 'dark_text_color', ['darkTextColor']) ??
+      'white';
+  final lightTextColor =
+      await _readSetting<String>(prefs, 'light_text_color', [
+        'lightTextColor',
+      ]) ??
+      'black';
+  final accentColor =
+      await _readSetting<String>(prefs, 'accent_color', ['accentColor']) ??
+      'teal';
+  final autostart =
+      await _readSetting<bool>(prefs, 'autostart', ['autoStart']) ?? false;
+  final keepScreenOn =
+      await _readSetting<bool>(prefs, 'keep_screen_on', ['keepScreenOn']) ??
+      false;
 
   // Apply wakelock if enabled
   if (keepScreenOn) {

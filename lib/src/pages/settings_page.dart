@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
@@ -94,7 +95,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   color: settings.primaryColor,
                                 ),
                                 title: Text(
-                                  'المظهر',
+                                  'الوضع النهاري/الليلي',
                                   style: TextStyle(color: settings.textColor),
                                 ),
                                 trailing: Switch(
@@ -430,6 +431,29 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: Theme.of(context).textTheme.headlineSmall!
                           .copyWith(color: kSecondaryTeal),
                     ), */
+                        _buildSettingCard(
+                          settings: settings,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            borderRadius: BorderRadius.circular(16),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.star_outline,
+                                color: settings.primaryColor,
+                              ),
+                              title: Text(
+                                'تقييم التطبيق على البلاي ستور',
+                                style: TextStyle(color: settings.textColor),
+                              ),
+                              subtitle: const Text(
+                                'دعمكم مساهمة في الدعوة إلى حفظ كتاب الله عز و جل',
+                              ),
+                              trailing: const Icon(Icons.open_in_new),
+                              onTap: _openRatingPage,
+                            ),
+                          ),
+                        ),
                         _buildProgressCard(context, settings),
                         SizedBox(
                           height: ResponsiveUtils.getResponsiveHeight(
@@ -1068,10 +1092,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     return Tooltip(
                       message: 'الثمن ${index + 1}',
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: dotColor,
-                          shape: BoxShape.circle,
+                      child: Material(
+                        color: dotColor,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => _showThumonPreview(index, settings),
                         ),
                       ),
                     );
@@ -1082,6 +1109,61 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         );
       }),
+    );
+  }
+
+  Future<void> _showThumonPreview(int index, ThemeSettings settings) async {
+    final thumon = kThomunsTxt[index];
+    final text = DefaultAssetBundle.of(
+      context,
+    ).loadString('lib/warsh_thomuns_txt/${thumon.file}');
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text(
+          'الثمن ${index + 1} — ${thumon.surah}',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge!.copyWith(color: settings.primaryColor),
+        ),
+        content: SizedBox(
+          width: ResponsiveUtils.getResponsiveWidth(context, 0.8),
+          child: FutureBuilder<String>(
+            future: text,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final passage = snapshot.data;
+              if (passage == null) {
+                return const Text('تعذّر تحميل نص الثمن.');
+              }
+              return Text(
+                passage.replaceAll('(', '﴿').replaceAll(')', '﴾'),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.justify,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: settings.textColor,
+
+                  height: settings.lineSpacing,
+                  fontSize:
+                      ResponsiveUtils.sp(context, 13) * settings.fontScale,
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1256,6 +1338,24 @@ class _SettingsPageState extends State<SettingsPage> {
     if (await canLaunchUrl(emailUri)) {
       await launchUrl(emailUri);
     }
+  }
+
+  Future<void> _openRatingPage() async {
+    try {
+      if (await launchUrl(
+        Uri.parse(kGooglePlayAppUrl),
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Could not open the app rating page: ${error.message}');
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تعذّر فتح صفحة تقييم التطبيق.')),
+    );
   }
 
   Future<void> _launchURL(String url) async {
